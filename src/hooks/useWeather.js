@@ -12,21 +12,7 @@ const WMO_TO_ICON = (code, isDay) => {
   return `11${d}`
 }
 
-const WMO_LABEL = (code) => {
-  if (code === 0) return 'Clear Sky'
-  if (code === 1) return 'Mainly Clear'
-  if (code === 2) return 'Partly Cloudy'
-  if (code === 3) return 'Overcast'
-  if (code <= 48) return 'Foggy'
-  if (code <= 55) return 'Drizzle'
-  if (code <= 65) return 'Rain'
-  if (code <= 67) return 'Freezing Rain'
-  if (code <= 77) return 'Snow'
-  if (code <= 82) return 'Rain Showers'
-  if (code <= 86) return 'Snow Showers'
-  if (code === 95) return 'Thunderstorm'
-  return 'Severe Storm'
-}
+const SEVERITY = { '11': 7, '13': 6, '10': 5, '09': 4, '50': 3, '04': 2, '03': 1, '02': 0, '01': 0 }
 
 export function useWeather() {
   const [weather, setWeather] = useState(null)
@@ -35,13 +21,7 @@ export function useWeather() {
   const fetchWeather = () => {
     return new Promise((resolve, reject) => {
       setError(null)
-
-      if (!navigator.geolocation) {
-        const err = 'Geolocation not supported.'
-        setError(err)
-        reject(err)
-        return
-      }
+      if (!navigator.geolocation) { reject('Geolocation not supported.'); return }
 
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
@@ -51,70 +31,74 @@ export function useWeather() {
             const [forecastRes, geoRes] = await Promise.all([
               fetch(
                 `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-                  `&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,windspeed_10m,relativehumidity_2m,is_day` +
-                  `&forecast_days=1&timezone=auto`
+                `&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,windspeed_10m,relativehumidity_2m,is_day` +
+                `&forecast_days=1&timezone=auto`
               ),
-              fetch(
-                `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`
-              ),
+              fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`),
             ])
 
             if (!forecastRes.ok) throw new Error('Weather service unavailable.')
 
-            const forecastData = await forecastRes.json()
-            const geoData = await geoRes.json()
+            const data = await forecastRes.json()
+            const geo = await geoRes.json()
 
-            const city =
-              geoData?.address?.city ||
-              geoData?.address?.town ||
-              geoData?.address?.village ||
-              geoData?.address?.county ||
-              'Your Location'
-            const country = geoData?.address?.country_code?.toUpperCase() || ''
+            const city = geo?.address?.city || geo?.address?.town || geo?.address?.village || geo?.address?.county || 'Your Location'
+            const country = geo?.address?.country_code?.toUpperCase() || ''
 
             const now = new Date()
             const currentHour = now.getHours()
+            const times = data.hourly.time
+            const startIdx = Math.max(0, times.findIndex(t => new Date(t).getHours() >= currentHour))
 
-            const times = forecastData.hourly.time
-            const startIdx = times.findIndex((t) => {
-              const h = new Date(t).getHours()
-              return h >= currentHour
-            })
-            const idx = startIdx >= 0 ? startIdx : 0
-
+            // Grab next 3 hours after current
             const slots = Array.from({ length: 4 }, (_, i) => {
-              const j = idx + i
-              const code = forecastData.hourly.weathercode[j]
-              const isDay = forecastData.hourly.is_day[j] === 1
+              const j = startIdx + i
+              const code = data.hourly.weathercode[j]
+              const isDay = data.hourly.is_day[j] === 1
               return {
-                index: i,
-                dt: new Date(times[j]).getTime() / 1000,
-                temp: forecastData.hourly.temperature_2m[j],
-                feelsLike: forecastData.hourly.apparent_temperature[j],
-                humidity: forecastData.hourly.relativehumidity_2m[j],
-                description: WMO_LABEL(code),
                 icon: WMO_TO_ICON(code, isDay),
-                windSpeed: forecastData.hourly.windspeed_10m[j],
-                pop: forecastData.hourly.precipitation_probability[j],
+                temp: data.hourly.temperature_2m[j],
+                feelsLike: data.hourly.apparent_temperature[j],
+                humidity: data.hourly.relativehumidity_2m[j],
+                windSpeed: data.hourly.windspeed_10m[j],
+                pop: data.hourly.precipitation_probability[j],
               }
             })
 
-            const result = { city, country, current: slots[0].icon, slots }
+            // Pick the most severe condition in the next 2-3 hours (slots 1–3)
+            const upcoming = slots.slice(1, 4)
+            const dominant = upcoming.reduce((best, slot) => {
+              const sev = SEVERITY[slot.icon.slice(0, 2)] ?? 0
+              const bestSev = SEVERITY[best.icon.slice(0, 2)] ?? 0
+              return sev > bestSev ? slot : best
+            }, upcoming[0])
+
+            // Average temp over next 3 hours
+            const avgTemp = Math.round(upcoming.reduce((s, sl) => s + sl.temp, 0) / upcoming.length)
+            const avgFeels = Math.round(upcoming.reduce((s, sl) => s + sl.feelsLike, 0) / upcoming.length)
+            const maxPop = Math.max(...upcoming.map(s => s.pop))
+            const avgWind = Math.round(upcoming.reduce((s, sl) => s + sl.windSpeed, 0) / upcoming.length)
+
+            const result = {
+              city, country,
+              icon: dominant.icon,
+              temp: avgTemp,
+              feelsLike: avgFeels,
+              humidity: dominant.humidity,
+              windSpeed: avgWind,
+              pop: maxPop,
+            }
+
             setWeather(result)
             resolve(result)
           } catch (err) {
             const msg = err.message || 'Failed to fetch weather.'
-            setError(msg)
-            reject(msg)
+            setError(msg); reject(msg)
           }
         },
         (err) => {
-          const msg =
-            err.code === 1
-              ? 'Location access denied. Please enable location and try again.'
-              : 'Could not get your location.'
-          setError(msg)
-          reject(msg)
+          const msg = err.code === 1 ? 'Location access denied. Please enable it and try again.' : 'Could not get your location.'
+          setError(msg); reject(msg)
         },
         { timeout: 10000 }
       )

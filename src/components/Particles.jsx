@@ -2,237 +2,145 @@ import { useEffect, useRef } from 'react'
 
 const CONFIGS = {
   sunny: {
-    count: 40,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 2.5 + 0.5,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: -Math.random() * 0.5 - 0.2,
-      alpha: Math.random() * 0.6 + 0.2,
-      color: `hsl(${42 + Math.random() * 20}, 100%, ${60 + Math.random() * 20}%)`,
+    count: 55,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 2 + 0.5,
+      vx: (Math.random() - 0.5) * 0.4, vy: -(Math.random() * 0.8 + 0.3),
+      alpha: Math.random() * 0.7 + 0.2,
+      hue: 30 + Math.random() * 30,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fillStyle = p.color
-      ctx.globalAlpha = p.alpha
-      ctx.fill()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = `hsl(${p.hue}, 100%, 65%)`; ctx.globalAlpha = p.alpha; ctx.fill()
     },
-    update: (p, canvas) => {
-      p.x += p.vx
-      p.y += p.vy
-      p.alpha -= 0.002
-      if (p.alpha <= 0 || p.y < 0) {
-        p.x = Math.random() * canvas.width
-        p.y = canvas.height + 5
-        p.alpha = Math.random() * 0.6 + 0.2
-      }
+    tick(p, w, h) {
+      p.x += p.vx; p.y += p.vy; p.alpha -= 0.003
+      if (p.alpha <= 0 || p.y < 0) { p.x = Math.random() * w; p.y = h + 4; p.alpha = Math.random() * 0.7 + 0.2 }
     },
   },
   stars: {
-    count: 60,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 1.5 + 0.3,
-      alpha: Math.random(),
-      pulse: Math.random() * Math.PI * 2,
-      speed: Math.random() * 0.02 + 0.005,
-    }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fillStyle = 'white'
-      ctx.globalAlpha = 0.3 + Math.sin(p.pulse) * 0.3
-      ctx.fill()
+    count: 80,
+    init: (w, h) => ({ x: Math.random() * w, y: Math.random() * h, r: Math.random() * 1.6 + 0.2, phase: Math.random() * Math.PI * 2, speed: 0.008 + Math.random() * 0.015 }),
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'; ctx.globalAlpha = 0.25 + Math.sin(p.phase) * 0.35; ctx.fill()
     },
-    update: (p) => {
-      p.pulse += p.speed
-    },
+    tick(p) { p.phase += p.speed },
   },
   rain: {
-    count: 80,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      len: Math.random() * 14 + 6,
-      speed: Math.random() * 6 + 8,
-      alpha: Math.random() * 0.5 + 0.2,
+    count: 120,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      len: Math.random() * 18 + 8, speed: Math.random() * 8 + 10,
+      alpha: Math.random() * 0.5 + 0.25, width: Math.random() * 0.8 + 0.5,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.moveTo(p.x, p.y)
-      ctx.lineTo(p.x - 2, p.y + p.len)
-      ctx.strokeStyle = '#93c5fd'
-      ctx.globalAlpha = p.alpha
-      ctx.lineWidth = 1.2
-      ctx.stroke()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 2.5, p.y + p.len)
+      ctx.strokeStyle = '#93c5fd'; ctx.globalAlpha = p.alpha; ctx.lineWidth = p.width; ctx.stroke()
     },
-    update: (p, canvas) => {
-      p.y += p.speed
-      p.x -= 1
-      if (p.y > canvas.height) {
-        p.y = -p.len
-        p.x = Math.random() * canvas.width
-      }
+    tick(p, w, h) {
+      p.y += p.speed; p.x -= 1.5
+      if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * w }
     },
   },
   snow: {
-    count: 50,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 3 + 1,
-      speed: Math.random() * 1.5 + 0.5,
-      vx: (Math.random() - 0.5) * 0.8,
-      alpha: Math.random() * 0.6 + 0.3,
-      drift: Math.random() * Math.PI * 2,
+    count: 70,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 3.5 + 1, speed: Math.random() * 1.2 + 0.4,
+      vx: (Math.random() - 0.5) * 0.6, drift: Math.random() * Math.PI * 2,
+      alpha: Math.random() * 0.7 + 0.3,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fillStyle = 'white'
-      ctx.globalAlpha = p.alpha
-      ctx.fill()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'; ctx.globalAlpha = p.alpha; ctx.fill()
     },
-    update: (p, canvas) => {
-      p.drift += 0.02
-      p.x += p.vx + Math.sin(p.drift) * 0.5
-      p.y += p.speed
-      if (p.y > canvas.height) {
-        p.y = -5
-        p.x = Math.random() * canvas.width
-      }
+    tick(p, w, h) {
+      p.drift += 0.018; p.x += p.vx + Math.sin(p.drift) * 0.5; p.y += p.speed
+      if (p.y > h + 5) { p.y = -5; p.x = Math.random() * w }
     },
   },
   storm: {
-    count: 70,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      len: Math.random() * 18 + 8,
-      speed: Math.random() * 10 + 12,
-      alpha: Math.random() * 0.4 + 0.15,
+    count: 150,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      len: Math.random() * 22 + 10, speed: Math.random() * 14 + 14,
+      alpha: Math.random() * 0.45 + 0.2, width: Math.random() + 0.5,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.moveTo(p.x, p.y)
-      ctx.lineTo(p.x - 3, p.y + p.len)
-      ctx.strokeStyle = '#818cf8'
-      ctx.globalAlpha = p.alpha
-      ctx.lineWidth = 1.5
-      ctx.stroke()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 4, p.y + p.len)
+      ctx.strokeStyle = '#a5b4fc'; ctx.globalAlpha = p.alpha; ctx.lineWidth = p.width; ctx.stroke()
     },
-    update: (p, canvas) => {
-      p.y += p.speed
-      p.x -= 2
-      if (p.y > canvas.height) {
-        p.y = -p.len
-        p.x = Math.random() * canvas.width
-      }
+    tick(p, w, h) {
+      p.y += p.speed; p.x -= 3
+      if (p.y > h + p.len) { p.y = -p.len; p.x = Math.random() * w }
     },
   },
   floating: {
-    count: 20,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 30 + 15,
-      vx: (Math.random() - 0.5) * 0.3,
-      vy: (Math.random() - 0.5) * 0.15,
-      alpha: Math.random() * 0.06 + 0.02,
+    count: 18,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: Math.random() * 40 + 20, vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.12,
+      alpha: Math.random() * 0.05 + 0.02,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fillStyle = 'white'
-      ctx.globalAlpha = p.alpha
-      ctx.fill()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'; ctx.globalAlpha = p.alpha; ctx.fill()
     },
-    update: (p, canvas) => {
-      p.x += p.vx
-      p.y += p.vy
-      if (p.x < -p.r) p.x = canvas.width + p.r
-      if (p.x > canvas.width + p.r) p.x = -p.r
-      if (p.y < -p.r) p.y = canvas.height + p.r
-      if (p.y > canvas.height + p.r) p.y = -p.r
+    tick(p, w, h) {
+      p.x += p.vx; p.y += p.vy
+      if (p.x < -p.r) p.x = w + p.r; if (p.x > w + p.r) p.x = -p.r
+      if (p.y < -p.r) p.y = h + p.r; if (p.y > h + p.r) p.y = -p.r
     },
   },
   mist: {
-    count: 12,
-    create: (canvas) => ({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      w: Math.random() * 200 + 100,
-      h: Math.random() * 20 + 8,
-      vx: (Math.random() - 0.5) * 0.4,
-      alpha: Math.random() * 0.08 + 0.02,
+    count: 10,
+    init: (w, h) => ({
+      x: Math.random() * w, y: Math.random() * h,
+      w2: Math.random() * 250 + 120, h2: Math.random() * 18 + 8,
+      vx: (Math.random() - 0.5) * 0.35, alpha: Math.random() * 0.07 + 0.02,
     }),
-    draw: (ctx, p) => {
-      ctx.beginPath()
-      ctx.ellipse(p.x, p.y, p.w / 2, p.h / 2, 0, 0, Math.PI * 2)
-      ctx.fillStyle = 'white'
-      ctx.globalAlpha = p.alpha
-      ctx.fill()
+    draw(ctx, p) {
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, p.w2 / 2, p.h2 / 2, 0, 0, Math.PI * 2)
+      ctx.fillStyle = 'white'; ctx.globalAlpha = p.alpha; ctx.fill()
     },
-    update: (p, canvas) => {
+    tick(p, w) {
       p.x += p.vx
-      if (p.x > canvas.width + p.w) p.x = -p.w
-      if (p.x < -p.w) p.x = canvas.width + p.w
+      if (p.x > w + p.w2) p.x = -p.w2; if (p.x < -p.w2) p.x = w + p.w2
     },
   },
 }
 
 export default function Particles({ type }) {
   const canvasRef = useRef(null)
-  const animRef = useRef(null)
-  const particlesRef = useRef([])
+  const stateRef = useRef({ particles: [], anim: null })
 
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
-    const config = CONFIGS[type] || CONFIGS.stars
+    const cfg = CONFIGS[type] || CONFIGS.stars
+    const state = stateRef.current
 
     const resize = () => {
       canvas.width = window.innerWidth
       canvas.height = window.innerHeight
-      particlesRef.current = Array.from({ length: config.count }, () =>
-        config.create(canvas)
-      )
+      state.particles = Array.from({ length: cfg.count }, () => cfg.init(canvas.width, canvas.height))
     }
-
     resize()
     window.addEventListener('resize', resize)
 
     const loop = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       ctx.globalAlpha = 1
-      for (const p of particlesRef.current) {
-        config.draw(ctx, p)
-        config.update(p, canvas)
-      }
-      animRef.current = requestAnimationFrame(loop)
+      for (const p of state.particles) { cfg.draw(ctx, p); cfg.tick(p, canvas.width, canvas.height) }
+      state.anim = requestAnimationFrame(loop)
     }
-
     loop()
 
-    return () => {
-      cancelAnimationFrame(animRef.current)
-      window.removeEventListener('resize', resize)
-    }
+    return () => { cancelAnimationFrame(state.anim); window.removeEventListener('resize', resize) }
   }, [type])
 
-  return (
-    <canvas
-      ref={canvasRef}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        pointerEvents: 'none',
-        zIndex: 0,
-      }}
-    />
-  )
+  return <canvas ref={canvasRef} style={{ position: 'fixed', inset: 0, pointerEvents: 'none', zIndex: 0 }} />
 }

@@ -1,47 +1,46 @@
-export const getTheme = (iconCode) => {
-  const isDay = iconCode?.endsWith('d')
-  const code = iconCode?.slice(0, 2) || '01'
+export const CONDITION_LABELS = {
+  '01d': 'Clear',
+  '01n': 'Clear',
+  '02d': 'Partly\nCloudy',
+  '02n': 'Partly\nCloudy',
+  '03d': 'Cloudy',
+  '03n': 'Cloudy',
+  '04d': 'Overcast',
+  '04n': 'Overcast',
+  '09d': 'Drizzle',
+  '09n': 'Drizzle',
+  '10d': 'Rain',
+  '10n': 'Rain',
+  '11d': 'Storm',
+  '11n': 'Storm',
+  '13d': 'Snow',
+  '13n': 'Snow',
+  '50d': 'Foggy',
+  '50n': 'Foggy',
+}
 
-  const themes = {
+export const getTheme = (icon) => {
+  const code = icon?.slice(0, 2) || '01'
+  const isDay = icon?.endsWith('d')
+
+  const map = {
     '01': isDay
-      ? { from: '#FF6B35', via: '#FF9500', to: '#FFD60A', particles: 'sunny', accent: '#FFD60A', text: '#1a0a00' }
-      : { from: '#0a0a2e', via: '#1a1a4e', to: '#0d0d3f', particles: 'stars', accent: '#818cf8', text: '#e0e7ff' },
+      ? { from: '#0f0500', via: '#7c2d00', to: '#ea580c', particles: 'sunny', accent: '#fb923c', glow: 'rgba(251,146,60,0.5)', text: '#fff7ed' }
+      : { from: '#020617', via: '#0f172a', to: '#1e1b4b', particles: 'stars', accent: '#818cf8', glow: 'rgba(129,140,248,0.4)', text: '#e0e7ff' },
     '02': isDay
-      ? { from: '#1e4080', via: '#2563eb', to: '#60a5fa', particles: 'floating', accent: '#93c5fd', text: '#eff6ff' }
-      : { from: '#0f172a', via: '#1e2d5a', to: '#1e3a6e', particles: 'stars', accent: '#818cf8', text: '#e0e7ff' },
-    '03': { from: '#1e293b', via: '#334155', to: '#475569', particles: 'floating', accent: '#94a3b8', text: '#f1f5f9' },
-    '04': { from: '#0f172a', via: '#1e293b', to: '#334155', particles: 'floating', accent: '#64748b', text: '#e2e8f0' },
-    '09': { from: '#0c1445', via: '#1a3a6e', to: '#1d4ed8', particles: 'rain', accent: '#60a5fa', text: '#dbeafe' },
-    '10': { from: '#0c1445', via: '#1a3066', to: '#1e40af', particles: 'rain', accent: '#93c5fd', text: '#dbeafe' },
-    '11': { from: '#0a0a1a', via: '#1a0a2e', to: '#2d1b69', particles: 'storm', accent: '#a78bfa', text: '#ede9fe' },
-    '13': { from: '#e8f0fe', via: '#c7d7f5', to: '#a5c0ef', particles: 'snow', accent: '#3b82f6', text: '#1e3a5f' },
-    '50': { from: '#374151', via: '#6b7280', to: '#9ca3af', particles: 'mist', accent: '#d1d5db', text: '#f9fafb' },
+      ? { from: '#0c1a3a', via: '#1d4ed8', to: '#38bdf8', particles: 'floating', accent: '#7dd3fc', glow: 'rgba(125,211,252,0.4)', text: '#f0f9ff' }
+      : { from: '#020617', via: '#0f172a', to: '#1e2d5a', particles: 'stars', accent: '#93c5fd', glow: 'rgba(147,197,253,0.3)', text: '#dbeafe' },
+    '03': { from: '#0f172a', via: '#1e293b', to: '#334155', particles: 'floating', accent: '#94a3b8', glow: 'rgba(148,163,184,0.3)', text: '#f1f5f9' },
+    '04': { from: '#0a0f1a', via: '#111827', to: '#1f2937', particles: 'floating', accent: '#6b7280', glow: 'rgba(107,114,128,0.3)', text: '#e5e7eb' },
+    '09': { from: '#020c1b', via: '#0c2340', to: '#1e3a5f', particles: 'rain', accent: '#60a5fa', glow: 'rgba(96,165,250,0.4)', text: '#dbeafe' },
+    '10': { from: '#020c1b', via: '#0c2340', to: '#1e3a5f', particles: 'rain', accent: '#93c5fd', glow: 'rgba(147,197,253,0.45)', text: '#dbeafe' },
+    '11': { from: '#000000', via: '#0d0020', to: '#1a0035', particles: 'storm', accent: '#a78bfa', glow: 'rgba(167,139,250,0.6)', text: '#ede9fe' },
+    '13': { from: '#0a1628', via: '#1e3a5f', to: '#bfdbfe', particles: 'snow', accent: '#e0f2fe', glow: 'rgba(224,242,254,0.5)', text: '#0c2444' },
+    '50': { from: '#0f172a', via: '#374151', to: '#6b7280', particles: 'mist', accent: '#d1d5db', glow: 'rgba(209,213,219,0.3)', text: '#f9fafb' },
   }
 
-  return themes[code] || themes['01']
+  return map[code] || map['01']
 }
 
-export const getConditionLabel = (description) => {
-  return description
-    ?.split(' ')
-    .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(' ') || 'Clear'
-}
-
-export const formatHour = (timestamp) => {
-  const d = new Date(timestamp * 1000)
-  const hours = d.getHours()
-  const suffix = hours >= 12 ? 'PM' : 'AM'
-  const h = hours % 12 || 12
-  return `${h} ${suffix}`
-}
-
-export const getHourLabel = (timestamp, index) => {
-  if (index === 0) return 'Now'
-  return formatHour(timestamp)
-}
-
-export const tempDisplay = (celsius) => {
-  const f = Math.round((celsius * 9) / 5 + 32)
-  return { c: Math.round(celsius), f }
-}
+export const tempC = (c) => Math.round(c)
+export const tempF = (c) => Math.round((c * 9) / 5 + 32)
