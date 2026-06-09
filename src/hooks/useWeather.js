@@ -28,19 +28,24 @@ export function useWeather() {
           try {
             const { latitude: lat, longitude: lon } = pos.coords
 
-            const [forecastRes, geoRes] = await Promise.all([
+            const [forecastRes, geoRes, aqiRes] = await Promise.all([
               fetch(
                 `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
                 `&hourly=temperature_2m,apparent_temperature,precipitation_probability,weathercode,windspeed_10m,relativehumidity_2m,is_day` +
-                `&forecast_days=1&timezone=auto`
+                `&forecast_days=2&timezone=auto`
               ),
               fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`),
+              fetch(
+                `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+                `&hourly=us_aqi&timezone=auto&forecast_days=1`
+              ),
             ])
 
             if (!forecastRes.ok) throw new Error('Weather service unavailable.')
 
             const data = await forecastRes.json()
             const geo = await geoRes.json()
+            const aqiData = aqiRes.ok ? await aqiRes.json() : null
 
             const city = geo?.address?.city || geo?.address?.town || geo?.address?.village || geo?.address?.county || 'Your Location'
             const country = geo?.address?.country_code?.toUpperCase() || ''
@@ -50,18 +55,18 @@ export function useWeather() {
             const times = data.hourly.time
             const startIdx = Math.max(0, times.findIndex(t => new Date(t).getHours() >= currentHour))
 
-            // Grab next 3 hours after current
+            // Grab next 4 hours — forecast_days=2 gives 48 entries so no out-of-bounds
             const slots = Array.from({ length: 4 }, (_, i) => {
               const j = startIdx + i
-              const code = data.hourly.weathercode[j]
+              const code = data.hourly.weathercode[j] ?? 0
               const isDay = data.hourly.is_day[j] === 1
               return {
                 icon: WMO_TO_ICON(code, isDay),
-                temp: data.hourly.temperature_2m[j],
-                feelsLike: data.hourly.apparent_temperature[j],
-                humidity: data.hourly.relativehumidity_2m[j],
-                windSpeed: data.hourly.windspeed_10m[j],
-                pop: data.hourly.precipitation_probability[j],
+                temp: data.hourly.temperature_2m[j] ?? null,
+                feelsLike: data.hourly.apparent_temperature[j] ?? null,
+                humidity: data.hourly.relativehumidity_2m[j] ?? 0,
+                windSpeed: data.hourly.windspeed_10m[j] ?? 0,
+                pop: data.hourly.precipitation_probability[j] ?? 0,
               }
             })
 
@@ -73,11 +78,20 @@ export function useWeather() {
               return sev > bestSev ? slot : best
             }, upcoming[0])
 
-            // Average temp over next 3 hours
-            const avgTemp = Math.round(upcoming.reduce((s, sl) => s + sl.temp, 0) / upcoming.length)
-            const avgFeels = Math.round(upcoming.reduce((s, sl) => s + sl.feelsLike, 0) / upcoming.length)
+            // Average temp over next 3 hours (filter nulls)
+            const validTemps = upcoming.map(s => s.temp).filter(v => v !== null)
+            const validFeels = upcoming.map(s => s.feelsLike).filter(v => v !== null)
+            const avgTemp = validTemps.length ? Math.round(validTemps.reduce((a, b) => a + b, 0) / validTemps.length) : null
+            const avgFeels = validFeels.length ? Math.round(validFeels.reduce((a, b) => a + b, 0) / validFeels.length) : null
             const maxPop = Math.max(...upcoming.map(s => s.pop))
             const avgWind = Math.round(upcoming.reduce((s, sl) => s + sl.windSpeed, 0) / upcoming.length)
+
+            // AQI — current hour value
+            let aqi = null
+            if (aqiData?.hourly?.us_aqi) {
+              const aqiHour = aqiData.hourly.us_aqi[startIdx] ?? aqiData.hourly.us_aqi[0]
+              if (aqiHour !== null && !isNaN(aqiHour)) aqi = Math.round(aqiHour)
+            }
 
             const result = {
               city, country,
@@ -87,6 +101,7 @@ export function useWeather() {
               humidity: dominant.humidity,
               windSpeed: avgWind,
               pop: maxPop,
+              aqi,
             }
 
             setWeather(result)

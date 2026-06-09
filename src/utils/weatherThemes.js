@@ -44,3 +44,13 @@ export const getTheme = (icon) => {
 
 export const tempC = (c) => Math.round(c)
 export const tempF = (c) => Math.round((c * 9) / 5 + 32)
+
+export const aqiLabel = (aqi) => {
+  if (aqi === null || aqi === undefined) return null
+  if (aqi <= 50)  return { text: 'Good', color: '#4ade80' }
+  if (aqi <= 100) return { text: 'OK', color: '#facc15' }
+  if (aqi <= 150) return { text: 'Sensitive', color: '#fb923c' }
+  if (aqi <= 200) return { text: 'Unhealthy', color: '#f87171' }
+  if (aqi <= 300) return { text: 'Very Unhealthy', color: '#c084fc' }
+  return { text: 'Hazardous', color: '#fb7185' }
+}
